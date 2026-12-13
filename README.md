@@ -2,7 +2,7 @@
 
 > **Group 08 | Computer Vision Course Project — Final Review & Evaluation**  
 > Based on *"4D Gaussian Splatting for Real-Time Dynamic Scene Rendering"* (CVPR 2024, Wu et al.)  
-> Extended with **SAM 2 + OpenCLIP Semantic Distillation**, **Multi-Pass Differentiable 3D Semantic Rasterization**, and **SC-GS Sparse Anchor ARAP 3D Editing**.
+> Extended with **SAM 2 + OpenCLIP Semantic Distillation**, **Multi-Pass Differentiable 3D Semantic Rasterization**, and **SC-GS-inspired anchor-weighted 3D Editing**.
 
 ---
 
@@ -64,7 +64,7 @@ The notebooks document the intended four-phase workflow. They are not proof that
 1. **[4DGS_Phase1_Baseline.ipynb](4DGS_Phase1_Baseline.ipynb)** — Base paper dynamic reconstruction on D-NeRF benchmark.
 2. **[4DGS_Phase2_Semantics.ipynb](4DGS_Phase2_Semantics.ipynb)** — 2D Video segmentation & CLIP feature distillation with SAM 2 + Grounding DINO.
 3. **[4DGS_Phase3_SemanticTraining.ipynb](4DGS_Phase3_SemanticTraining.ipynb)** — Joint RGB + 3D Semantic training and novel-view semantic video rendering.
-4. **[4DGS_Phase4_Editing.ipynb](4DGS_Phase4_Editing.ipynb)** — 3D Object manipulation, part recoloring, inpainting/removal, and SC-GS ARAP deformation.
+4. **[4DGS_Phase4_Editing.ipynb](4DGS_Phase4_Editing.ipynb)** — 3D Object manipulation, part recoloring, inpainting/removal, and anchor-weighted deformation (SC-GS-inspired, not an ARAP solver).
 
 ---
 
@@ -75,26 +75,11 @@ The notebooks document the intended four-phase workflow. They are not proof that
 
 ## 📊 Evaluation status
 
-The figures in earlier presentation/report drafts (including 84.3% mIoU, 96.2% temporal consistency, PSNR/SSIM, and FPS) are **not independently verified by the checked-in evaluation path**. `eval_semantics.py` now requires actual rendered label maps and matching ground-truth labels, pairs files by filename, and reports only pixel-space label-map IoU. It does not compute temporal consistency, 3D accuracy, PSNR/SSIM/LPIPS, or FPS. Do not cite numerical claims until a documented run produces reproducible artifacts and the corresponding metric implementation.
+Earlier drafts contained headline metrics that were not backed by reproducible runs; they have been removed. Metrics are reported only from archived runs. `eval_semantics.py` now requires actual rendered label maps and matching ground-truth labels, pairs files by filename, and reports only pixel-space label-map IoU. It does not compute temporal consistency, 3D accuracy, PSNR/SSIM/LPIPS, or FPS. Do not cite numerical claims until a documented run produces reproducible artifacts and the corresponding metric implementation.
 
 Run the evidence-based evaluator with `--model_path` and `--semantics_gt`; it fails rather than substituting example numbers when data is missing.
 
-### Historical, unverified figures (do not cite as results)
 
-| Model / Architecture | Speed (FPS) | PSNR (dB) ↑ | SSIM ↑ | Semantic mIoU | Temporal Consistency | 3D Object Editable |
-|---|---|---|---|---|---|---|
-| **D-NeRF (Pumarola et al.)** | ~0.1 FPS | 30.5 dB | 0.950 | ❌ None | ❌ N/A | ❌ Impossible |
-| **Base 4D-GS (CVPR 2024)** | ~120 FPS | **32.8 dB** | **0.972** | ❌ None | ❌ N/A | ❌ Manual crop only |
-| **SC-GS (CVPR 2024)** | ~100 FPS | 31.4 dB | 0.961 | ❌ None | ❌ N/A | ⚠️ Manual control points |
-| **⭐ Ours (Semantic 4D-GS)** | **112.5 FPS** | **32.64 dB** | **0.9702** | **✅ 84.3% in 3D** | **✅ 96.2% (Zero Flicker)** | **✅ Semantic & ARAP** |
-
-**Per-class figures from the prior draft (unverified)**:
-- 🔴 **Safety Vest**: `94.8% IoU`
-- 🔵 **Head / Hair**: `91.2% IoU`
-- 🟢 **Arms & Torso**: `89.6% IoU`
-- 🟣 **Pants & Legs**: `93.4% IoU`
-
----
 
 ## 🛠️ Key CLI Tools
 
@@ -115,7 +100,7 @@ python edit.py --model_path output/standup --query "vest" --action recolor --col
 # Remove head (inpainting):
 python edit.py --model_path output/standup --query "head" --action remove
 
-# Translate arms with ARAP skinning:
+# Translate arms with anchor-weighted blending:
 python edit.py --model_path output/standup --query "arms" --action translate --dy 0.3 --arap
 ```
 
