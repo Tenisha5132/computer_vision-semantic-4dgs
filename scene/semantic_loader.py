@@ -31,14 +31,19 @@ class SemanticDataManager:
         text_features: Precomputed CLIP text embeddings (K, D).
     """
 
-    def __init__(self, dataset_path: str, device: str = "cuda"):
+    def __init__(self, dataset_path: str, device: str = "cuda", conf_name: str = ""):
         """Initialize the semantic data manager.
 
         Args:
             dataset_path: Root D-NeRF dataset directory. Expects a
                 semantics/ subdirectory with Phase 2 outputs.
             device: PyTorch device for loaded tensors.
+            conf_name: Optional confidence scheme (e.g. "iou"). If set, per-pixel
+                confidence maps are read from semantics/conf_<conf_name>/
+                (built by preprocess/build_conf_maps.py). Empty = disabled.
         """
+        self.conf_name = conf_name or ""
+        self._conf_cache: Dict[str, torch.Tensor] = {}
         self.dataset_path = Path(dataset_path)
         self.semantics_dir = self.dataset_path / "semantics"
         self.device = device
@@ -156,6 +161,27 @@ class SemanticDataManager:
         self._feature_cache[frame_name] = feature_tensor
         return feature_tensor
 
+    def get_conf_map(self, frame_name: str) -> Optional[torch.Tensor]:
+        """Load the per-pixel confidence map (H, W) in [0, 1] for a frame.
+
+        Returns None if confidence weighting is off or the file is missing,
+        in which case the caller falls back to uniform weights.
+        """
+        if not self.enabled or not self.conf_name:
+            return None
+
+        frame_name = Path(frame_name).stem
+        if frame_name in self._conf_cache:
+            return self._conf_cache[frame_name]
+
+        conf_path = self.semantics_dir / f"conf_{self.conf_name}" / f"{frame_name}_conf.npy"
+        if not conf_path.exists():
+            return None
+
+        conf = torch.from_numpy(np.load(str(conf_path)).astype(np.float32)).to(self.device)
+        self._conf_cache[frame_name] = conf
+        return conf
+
     def get_semantic_supervision(
         self, frame_name: str
     ) -> Tuple[Optional[torch.Tensor], Optional[torch.Tensor]]:
@@ -173,4 +199,5 @@ class SemanticDataManager:
         """Clear cached label and feature maps to free GPU memory."""
         self._label_cache.clear()
         self._feature_cache.clear()
+        self._conf_cache.clear()
         torch.cuda.empty_cache()

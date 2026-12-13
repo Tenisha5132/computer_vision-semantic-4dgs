@@ -15,7 +15,7 @@ import torch
 from random import randint
 from utils.loss_utils import l1_loss, ssim, l2_loss, lpips_loss
 from gaussian_renderer import render, network_gui, render_semantics
-from utils.semantic_loss import compute_semantic_loss
+from utils.semantic_loss import compute_semantic_loss, shape_confidence
 from scene.semantic_loader import SemanticDataManager
 import sys
 from scene import Scene, GaussianModel
@@ -225,18 +225,26 @@ def scene_reconstruction(dataset, opt, hyper, pipe, testing_iterations, saving_i
             sem_loss = torch.tensor(0.0, device="cuda")
             valid_sem_count = 0
             for v_cam in viewpoint_cams:
-                rendered_sem = render_semantics(v_cam, gaussians, pipe, stage=stage)
+                rendered_sem = render_semantics(
+                    v_cam, gaussians, pipe, stage=stage,
+                    detach_geometry=getattr(hyper, 'semantic_detach_geometry', False))
                 if rendered_sem is not None:
                     gt_label = semantic_manager.get_label_map(v_cam.image_name)
                     gt_feat = semantic_manager.get_feature_map(v_cam.image_name)
                     mode = getattr(hyper, 'semantic_mode', 'cross_entropy')
                     if (mode == "cross_entropy" and gt_label is not None) or \
                        (mode in ["cosine", "mse"] and gt_feat is not None):
+                        conf = shape_confidence(
+                            semantic_manager.get_conf_map(v_cam.image_name),
+                            gamma=getattr(hyper, 'semantic_conf_gamma', 1.0),
+                            thresh=getattr(hyper, 'semantic_conf_thresh', 0.0),
+                        )
                         cur_loss = compute_semantic_loss(
                             rendered_semantics=rendered_sem,
                             gt_labels=gt_label,
                             gt_features=gt_feat,
                             loss_type=mode,
+                            conf=conf,
                         )
                         sem_loss = sem_loss + cur_loss
                         valid_sem_count += 1
@@ -333,7 +341,7 @@ def training(dataset, hyper, opt, pipe, testing_iterations, saving_iterations, c
     # Phase 3: Semantic Data Loader
     semantic_manager = None
     if getattr(args, 'enable_semantics', False) or getattr(hyper, 'semantic_feature_dim', 0) > 0:
-        semantic_manager = SemanticDataManager(dataset.source_path)
+        semantic_manager = SemanticDataManager(dataset.source_path, conf_name=getattr(hyper, "semantic_conf", ""))
         if semantic_manager.enabled:
             if getattr(hyper, 'semantic_feature_dim', 0) == 0:
                 if getattr(hyper, 'semantic_mode', 'cross_entropy') == 'cross_entropy':
@@ -459,10 +467,9 @@ if __name__ == "__main__":
     parser.add_argument("--configs", type=str, default = "")
     # Phase 3: Semantic supervision CLI arguments
     parser.add_argument("--enable_semantics", action="store_true", default=False, help="Enable Phase 3 semantic supervision")
-    parser.add_argument("--semantic_feature_dim", type=int, default=0, help="Semantic feature dimension (0 = auto from Phase 2 metadata)")
-    parser.add_argument("--semantic_mode", type=str, default="cross_entropy", choices=["cross_entropy", "cosine", "mse"], help="Semantic loss mode")
-    parser.add_argument("--lambda_sem", type=float, default=0.1, help="Semantic loss weight")
-    parser.add_argument("--semantic_lr", type=float, default=0.005, help="Semantic feature learning rate")
+    # NOTE: --semantic_feature_dim, --semantic_mode, --semantic_conf*, --semantic_detach_geometry
+    # (ModelHiddenParams) and --lambda_sem, --semantic_lr (OptimizationParams) are already
+    # registered by arguments/__init__.py; registering them again raised ArgumentError.
     
     args = parser.parse_args(sys.argv[1:])
     args.save_iterations.append(args.iterations)

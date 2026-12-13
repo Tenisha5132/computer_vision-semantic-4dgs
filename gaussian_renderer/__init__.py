@@ -138,7 +138,7 @@ def render(viewpoint_camera, pc : GaussianModel, pipe, bg_color : torch.Tensor, 
             "depth":depth}
 
 
-def render_semantics(viewpoint_camera, pc : GaussianModel, pipe, stage="fine", cam_type=None):
+def render_semantics(viewpoint_camera, pc : GaussianModel, pipe, stage="fine", cam_type=None, detach_geometry=False):
     """
     Render semantic features for 4D Gaussians via multi-pass rasterization.
     
@@ -152,6 +152,9 @@ def render_semantics(viewpoint_camera, pc : GaussianModel, pipe, stage="fine", c
         pipe: Pipeline parameters.
         stage: "coarse" or "fine".
         cam_type: Optional camera type.
+        detach_geometry: If True, stop semantic-loss gradients from reaching
+            positions, scales, rotations, opacity and the deformation network,
+            so only the per-Gaussian semantic vectors are trained by it.
         
     Returns:
         (D, H, W) rendered semantic tensor, or None if pc has no semantics.
@@ -209,6 +212,12 @@ def render_semantics(viewpoint_camera, pc : GaussianModel, pipe, stage="fine", c
     scales_final = pc.scaling_activation(scales_final)
     rotations_final = pc.rotation_activation(rotations_final)
     opacity = pc.opacity_activation(opacity_final)
+
+    if detach_geometry:
+        means3D_final = means3D_final.detach()
+        scales_final = scales_final.detach()
+        rotations_final = rotations_final.detach()
+        opacity = opacity.detach()
 
     rendered_chunks = []
     # Process in chunks of 3 channels
