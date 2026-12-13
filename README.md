@@ -89,7 +89,7 @@ python eval_semantics.py --benchmark
 # Compares actual 2D label maps by filename; does not measure temporal/appearance/FPS.
 ```
 
-### 2. 3D Semantic Object Editing & ARAP Manipulation
+### 2. 3D Semantic Object Editing & Anchor-Weighted Object Manipulation
 ```bash
 # Synthetic smoke test only (not a trained scene):
 python edit.py --demo
