@@ -105,6 +105,11 @@ class ModelHiddenParams(ParamGroup):
         # Phase 3: Semantic feature configuration
         self.semantic_feature_dim = 0  # 0 = disabled, >0 = enabled (e.g. 5 for classes, 512 for CLIP)
         self.semantic_mode = "cross_entropy"  # "cross_entropy", "cosine", "mse"
+        # Confidence-weighted distillation (see preprocess/build_conf_maps.py)
+        self.semantic_conf = ""            # "" = uniform weights; else "iou" | "stability" | "iou_stab"
+        self.semantic_conf_gamma = 1.0     # >1 sharpens confidence weights (q ** gamma)
+        self.semantic_conf_thresh = 0.0    # >0 = hard gate: weight 1 if q >= thresh else 0
+        self.semantic_detach_geometry = False  # True: semantic loss trains only semantic vectors
 
         super().__init__(parser, "ModelHiddenParams")
         

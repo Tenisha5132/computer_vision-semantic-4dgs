@@ -14,3 +14,4 @@ __pycache__/
 *.egg-info/
 .DS_Store
 semantic_3dgs_uthkarsh/
+.venv-test/
